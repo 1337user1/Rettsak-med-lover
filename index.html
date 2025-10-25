@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lovsøker – Paragrafer til lovnavn</title>
+  <meta name="description" content="En søkbar side som mapper paragrafer til lovnavn, med mulighet for å filtrere, laste inn egne data og eksportere resultater." />
+  <meta name="author" content="Bjørn (prosjekt for GitHub)" />
+  <meta name="theme-color" content="#0b0c10" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%230b0c10'/><text x='50' y='55' font-size='50' text-anchor='middle' fill='%2365d2ff'>§</text></svg>">
+  <style>
+    :root {
+      --bg: #0b0c10;
+      --panel: #14161b;
+      --muted: #7f8a9a;
+      --text: #e7ecf3;
+      --accent: #65d2ff;
+      --accent-2: #49e3b7;
+      --danger: #ff6b6b;
+      --border: #22262e;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0; padding: 0;
+      font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Arial, Noto Sans;
+      background: radial-gradient(1200px 800px at 80% -20%, rgba(101,210,255,.08), transparent 60%),
+                  radial-gradient(1200px 800px at 10% -10%, rgba(73,227,183,.06), transparent 60%),
+                  var(--bg);
+      color: var(--text);
+    }
+    header {
+      position: sticky; top: 0; z-index: 50;
+      backdrop-filter: blur(8px);
+      background: color-mix(in srgb, var(--bg) 70%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 16px; }
+    h1 { font-size: 20px; margin: 10px 0 6px; letter-spacing: .2px; }
+    .sub { color: var(--muted); margin-bottom: 8px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px; box-shadow: 0 10px 20px rgba(0,0,0,.2); }
+    .card h2 { font-size: 15px; margin: 0 0 8px; color: var(--accent); }
+    label { display: block; font-weight: 600; margin-bottom: 6px; color: #cfe6ff; }
+    input, select, textarea, button {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: #0f1116; color: var(--text);
+    }
+    button { cursor: pointer; font-weight: 600; letter-spacing: .2px; }
+    button.primary { background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: #041018; border: none; }
+    button.ghost { background: transparent; border: 1px solid var(--border); }
+    button.danger { background: #2a0f12; border-color: #50161b; color: #ffb3b3; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { position: sticky; top: 120px; background: var(--panel); z-index: 5; }
+    tr:hover td { background: #0f1217; }
+    .badge { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--border); background:#0d1117; padding:4px 8px; border-radius:999px; font-size:12px; color:#cfe6ff }
+    .pill { display:inline-block; padding: 3px 8px; background:#111723; border:1px solid #1b2534; border-radius: 999px; font-size: 12px; color:#a7bfdc }
+    .toolbar { display:flex; flex-wrap: wrap; gap: 8px; }
+    .toolbar > * { flex: 1 1 180px; }
+    .footer { color: var(--muted); font-size: 12px; text-align: center; padding: 20px; }
+    @media (max-width: 900px) {
+      .toolbar > * { flex: 1 1 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Lovsøker</h1>
+      <div class="sub">Søkbar visning av <b>lovnavn</b> ut fra paragrafhenvisninger. <span class="pill">GitHub-versjon</span></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <h2>Filtre</h2>
+      <div class="toolbar">
+        <input id="freetext" type="search" placeholder="Søk i alt" />
+        <input id="lawFilter" type="search" placeholder="Lov" />
+        <input id="paraFilter" type="search" placeholder="Paragraf" />
+        <input id="courtFilter" type="search" placeholder="Domstol" />
+        <input id="fromDate" type="date" />
+        <input id="toDate" type="date" />
+        <select id="sortBy">
+          <option value="dateDesc">Nyeste først</option>
+          <option value="dateAsc">Eldste først</option>
+          <option value="court">Domstol</option>
+          <option value="law">Lovnavn</option>
+        </select>
+        <button class="ghost" id="resetBtn">Nullstill</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Data</h2>
+      <div class="toolbar">
+        <button class="primary" id="exampleBtn">Last inn eksempeldata</button>
+        <input id="fileInput" type="file" accept=".json,.csv,.txt" />
+        <button class="ghost" id="downloadBtn">Eksporter JSON</button>
+      </div>
+      <textarea id="pasteArea" rows="8" placeholder='Lim inn JSON/CSV'></textarea>
+      <button id="loadPasted" class="ghost" style="margin-top:8px;">Last inn</button>
+    </section>
+
+    <section class="card">
+      <h2>Resultater (<span id="count">0</span>/<span id="total">0</span>)</h2>
+      <div style="overflow:auto; max-height: 60vh;">
+        <table>
+          <thead>
+            <tr>
+              <th>Lov</th>
+              <th>Paragraf(er)</th>
+              <th>Sak</th>
+              <th>Domstol</th>
+              <th>Dato</th>
+              <th>Lenke</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Åpen kildekode på GitHub © 2025 — Laget for enkel paragraf → lov-navn-visning.
+  </footer>
+
+  <template id="rowTpl">
+    <tr class="data-row">
+      <td class="law"></td>
+      <td class="paras"></td>
+      <td class="title"></td>
+      <td class="court"></td>
+      <td class="date"></td>
+      <td class="link"></td>
+    </tr>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>
